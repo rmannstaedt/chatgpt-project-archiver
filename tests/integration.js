@@ -35,7 +35,10 @@ const browser={
 };
 const fakeURL=URL;
 const ctx={ArchiverLogic:L,ArchiverZip:Z,document:doc,browser,location:{search:`?project=${encodeURIComponent(url)}&tab=42&ask=0`},Date,Math,String,Object,Array,Set,Map,Promise,TextEncoder,Uint8Array,DataView,Blob,URL:fakeURL,URLSearchParams, console,setTimeout,clearTimeout,setInterval,clearInterval};
-vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../dist/exporter.js'),'utf8'),ctx,{filename:'exporter.js'});
+vm.createContext(ctx);
+for (const file of ['report.js', 'exporter.js']) {
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../dist', file), 'utf8'), ctx, {filename: file});
+}
 (async()=>{
  for(let i=0;i<90;i++){
   if(elements.status?.textContent==='Archive ready') break;

@@ -1,4 +1,4 @@
-/* Firefox Project export controller — no remote server, no Node, no Playwright. */
+/** Coordinates tab requests, progress, and the Firefox download. */
 'use strict';
 (async () => {
   function $(id: 'start' | 'cancel'): HTMLButtonElement;
@@ -18,9 +18,8 @@
   function log(text: string) { logBox.textContent += `[${new Date().toLocaleTimeString()}] ${text}\n`; logBox.scrollTop=logBox.scrollHeight; }
   function status(text: string) { $('status').textContent=text; }
   function sleep(ms: number) { return new Promise(resolve => setTimeout(resolve,ms)); }
-  function safely(v: unknown){return String(v ?? '').replace(/[\r\n]+/g,' ').slice(0,200);}
+  const safely = ArchiverReport.singleLine;
   function errMsg(e: unknown){return String(e && typeof e === 'object' && 'message' in e && e.message || e || 'Unknown error');}
-  function link(filename: string) { return encodeURI(filename).replace(/\(/g,'%28').replace(/\)/g,'%29'); }
   const requestSpacing = 150;
 
   function showMediaProgress(label: string, update: MediaProgress) {
@@ -153,12 +152,11 @@
     };
     const timer = setInterval(updateElapsed, 1000);
     const zip=new ArchiverZip.Builder();
-    let total=0, saved=0, failed=0, listedCompletely=false;
-    const failedRows: ExportFailure[]=[], rows: ArchiveEntry[]=[], seenIds=new Set<string>();
-    const mediaEntries: MediaManifestEntry[]=[];
+    const failedRows: ExportFailure[] = [];
+    const rows: ArchiveEntry[] = [];
+    const mediaEntries: MediaManifestEntry[] = [];
     let mediaArchiver: InstanceType<typeof ArchiverMedia.Archiver> | undefined;
     let projectFiles: ExportResult['projectFiles'];
-    let found: ConversationSummary[]=[];
     const started=new Date().toISOString();
     try {
       let projectName=L.projectTitle(null,url,project.id);
@@ -175,6 +173,7 @@
           if (!scope) log('User/workspace identity unavailable; persistent media reuse disabled for this export.');
         }
         const cache = options.incremental && scope ? new ArchiverCache.BrowserCache() : undefined;
+        // Both attachment workers share the pause after a rate-limit response.
         let rateLimitUntil = 0;
         mediaArchiver = new ArchiverMedia.Archiver(async (attachment, context, step) => {
           for (let attempt = 0; attempt < 4; attempt++) {
@@ -225,10 +224,9 @@
           log(`Project Sources: ${archived} of ${entries.length} files archived.`);
         }
       }
-      found=listResult.items;
-      listedCompletely=listResult.complete;
+      const found = listResult.items;
       found.sort((a,b)=>L.timestamp(a.create_time).localeCompare(L.timestamp(b.create_time)));
-      total=found.length;
+      const total = found.length;
       $('progress').max=Math.max(1,total);
       log(`Project: ${projectName}. Found ${total} conversations.`);
       if(total===0 && !cancelled && !projectFiles?.entries.length) throw new Error('No conversations found. Check that you opened the correct Project and have access to its threads.');
@@ -236,8 +234,6 @@
       for(let i=0;i<found.length;i++) {
         if(cancelled) break;
         const item=found[i], id=String(item.id), title=String(item.title || 'Untitled conversation');
-        if(seenIds.has(id)) continue;
-        seenIds.add(id);
         status(`Exporting conversation ${i+1} of ${total}`);
         $('counter').textContent=`${i+1} / ${total}: ${title}`;
         log(`[${i+1}/${total}] ${safely(title)}`);
@@ -255,14 +251,13 @@
           zip.add(file,mediaArchiver ? ArchiverMedia.appendLinks(rendered.markdown,attachments) : rendered.markdown);
           mediaEntries.push(...attachments);
           rows.push({id,title,file,updated:L.timestamp(item.update_time),created:L.timestamp(item.create_time),messages:rendered.count});
-          saved++;
           log(`  Saved: ${rendered.count} visible messages.`);
         } catch(e) {
-          failed++;
-          failedRows.push({id,title,error:errMsg(e)});
-          log('  FAILED: '+errMsg(e));
+          const error = errMsg(e);
+          failedRows.push({ id, title, error });
+          log('  FAILED: ' + error);
           // Authentication errors indicate the remainder would likely fail too.
-          if (/HTTP (401|403)\b/.test(errMsg(e))) {
+          if (/HTTP (401|403)\b/.test(error)) {
             log('Authorization failure: stopping rather than requesting more conversations.');
             cancelled=true;
           }
@@ -275,100 +270,29 @@
       $('cancel').disabled = true;
       // Give Firefox a chance to paint the new status before assembling the ZIP.
       await sleep(0);
-      const manifest: ExportResult={
-        version:'1.2.0', projectId:project.id, projectName, projectUrl:url,
-        startedAt:started, completedAt:new Date().toISOString(), listingComplete:listedCompletely,
-        expectedConversations:total, exportedConversations:saved, failedConversations:failed,
-        stoppedEarly:cancelled, entries:rows, failures:failedRows,
-        note:'Markdown includes visible user and assistant messages only; attached binaries are not included.'
-      };
-      const allMedia = [...mediaEntries, ...(projectFiles?.entries ?? [])];
-      const missingFiles = allMedia.filter(e=>!e.file);
-      const missingMedia = missingFiles.length;
-      const incompleteMedia = missingMedia > 0 || projectFiles?.listingComplete === false;
-      const notAttempted = total-saved-failed;
-      const conversationTitles = new Map(rows.map(row => [row.id, row.title]));
-      const issueLabel = (entry: MediaManifestEntry) => {
-        const title = entry.conversationId ? conversationTitles.get(entry.conversationId) || 'Conversation' : 'Project Sources';
-        return safely(`${title} · ${ArchiverMedia.mediaName(entry)}`);
-      };
-      const reasons: string[] = [];
-      if (!listedCompletely) reasons.push('The conversation list is incomplete.');
-      if (failed) reasons.push(`${failed} conversation${failed === 1 ? '' : 's'} failed.`);
-      if (notAttempted) reasons.push(`${notAttempted} conversation${notAttempted === 1 ? ' was' : 's were'} not attempted.`);
-      if (cancelled && !reasons.length && !incompleteMedia) reasons.push('The export was stopped early.');
-      if (projectFiles?.listingComplete === false) reasons.push('Could not list Project source files.');
-      if (missingMedia) reasons.push(`${missingMedia} attachment reference${missingMedia === 1 ? ' was' : 's were'} unavailable, failed, or skipped.`);
-      const partial = cancelled || !listedCompletely || failed > 0 || incompleteMedia;
-      const missingByReason = new Map<string, number>();
-      for (const entry of missingFiles) {
-        const reason = safely(entry.error || 'Unavailable');
-        missingByReason.set(reason, (missingByReason.get(reason) ?? 0) + 1);
-      }
-      const issues = [
-        ...failedRows.map(row => `${safely(row.title)}: ${safely(row.error)}`),
-        ...missingFiles.map(entry => `${issueLabel(entry)}: ${safely(entry.error || 'Unavailable')}`)
-      ];
-      if (options.includeMedia) {
-        manifest.version='1.4.0'; manifest.options=options; manifest.media=mediaEntries;
-        manifest.projectFiles = projectFiles;
-        manifest.mediaSummary={total:allMedia.length,downloaded:allMedia.filter(e=>e.status==='downloaded').length,
-          reused:allMedia.filter(e=>e.status==='reused').length,unavailable:missingMedia};
-        manifest.note='Original media bytes are included where accessible. See media records for unavailable files and failures. No thumbnails are substituted.';
-      }
-      const index=[`# ${projectName}`,'',`**Project:** ${url}`,'',
-        `**Conversations located:** ${total}`,'',`**Successfully exported:** ${saved}`,'',
-        `**Failed:** ${failed}`,'',`**Exported:** ${new Date().toISOString()}`,'',
-        'This archive contains user and visible assistant text. Media files are not downloaded.','','---',''];
-      if(cancelled || !listedCompletely) index.push('**Warning:** Export is incomplete; this is a partial archive.','');
-      if(options.includeMedia) {
-        const at=index.indexOf('This archive contains user and visible assistant text. Media files are not downloaded.');
-        if(at>=0) index[at]=`Original media archived where accessible. ${missingMedia} unavailable, failed or skipped attachment references; see manifest.json.`;
-        if(incompleteMedia) index.push('**Warning:** Media archive is incomplete.','');
-      }
-      for(const row of rows) {
-        const label=row.title.replace(/([\\\[\]])/g,'\\$1').replace(/[\r\n]+/g,' ');
-        index.push(`- [${label}](${link(row.file)})${row.updated ? ' — updated '+row.updated : ''}`);
-      }
-      if (projectFiles) {
-        index.push('', '## Project source files', '');
-        if (projectFiles.error) index.push(`Could not list Project source files. ${safely(projectFiles.error)}`);
-        else if (!projectFiles.entries.length) index.push('No Project source files found.');
-        else index.push(...ArchiverMedia.projectFileLinks(projectFiles.entries));
-      }
-      const missingChatMedia = mediaEntries.filter(entry => !entry.file);
-      if (missingChatMedia.length) {
-        index.push('', '## Missing chat attachments', '');
-        for (const entry of missingChatMedia) index.push(`- ${issueLabel(entry)}: ${safely(entry.error || 'Unavailable')}`);
-      }
-      if(failedRows.length) {
-        index.push('','## Failed conversations','');
-        for(const f of failedRows) index.push(`- ${safely(f.title)} (${f.id}): ${safely(f.error)}`);
-      }
-      zip.add('00 - Project Index.md',index.join('\n').trim()+'\n');
-      zip.add('manifest.json',JSON.stringify(manifest,null,2)+'\n');
-      const blob=zip.finish();
-      const base=L.safeName(projectName);
-      const tag=partial ? ' - PARTIAL' : '';
-      const filename=`${base} [${project.id.slice(-8)}]${tag}.zip`;
+      const report = ArchiverReport.create({
+        project, projectName, projectUrl: url, startedAt: started, stoppedEarly: cancelled,
+        listingComplete: listResult.complete, expectedConversations: total, entries: rows,
+        failures: failedRows, options, media: mediaEntries, projectFiles,
+      });
+      const { manifest, partial } = report;
+      zip.add('00 - Project Index.md', report.indexMarkdown);
+      zip.add('manifest.json', JSON.stringify(manifest, null, 2) + '\n');
+      const blob = zip.finish();
+      const tag = partial ? ' - PARTIAL' : '';
+      const filename = `${L.safeName(projectName)} [${project.id.slice(-8)}]${tag}.zip`;
       if (partial) {
         $('issues').hidden = false;
-        $('issueDetails').textContent = [
-          ...reasons,
-          ...(projectFiles?.error ? [safely(projectFiles.error)] : []),
-          ...[...missingByReason].map(([reason, count]) => `${count} × ${reason}`),
-          ...issues.slice(0, 8),
-          ...(issues.length > 8 ? [`Plus ${issues.length - 8} more. See the Project Index and manifest.json in the ZIP.`] : [])
-        ].join('\n');
+        $('issueDetails').textContent = report.issueDetails;
       }
       status(asked ? 'Waiting for you to choose where to save the ZIP' : 'Starting the ZIP download');
       $('counter').textContent = filename;
       await doDownload(blob,filename);
       status(partial ? 'Partial archive ready' : 'Archive ready');
       log(`ZIP download started: ${filename}`);
-      log(`${saved} exported, ${failed} failed, ${notAttempted} not attempted. ${(blob.size/1024/1024).toFixed(2)} MB.`);
-      if (options.includeMedia) log(`Attachments: ${allMedia.length - missingMedia} saved or reused, ${missingMedia} missing.`);
-      $('counter').textContent=`${saved} of ${total} conversations saved.${options.includeMedia ? ` ${allMedia.length - missingMedia} of ${allMedia.length} attachment references archived.` : ''}`;
+      log(`${manifest.exportedConversations} exported, ${manifest.failedConversations} failed, ${report.notAttempted} not attempted. ${(blob.size/1024/1024).toFixed(2)} MB.`);
+      if (options.includeMedia) log(`Attachments: ${report.savedMedia} saved or reused, ${report.missingMedia} missing.`);
+      $('counter').textContent = `${manifest.exportedConversations} of ${total} conversations saved.${options.includeMedia ? ` ${report.savedMedia} of ${report.totalMedia} attachment references archived.` : ''}`;
     } catch(e) {
       status('Export failed');
       log('ERROR: '+errMsg(e));

@@ -136,7 +136,8 @@ cannot recover originals already deleted or expired on the server.
 - `src/types.ts`: API, archive, request, result and attachment types.
 - `src/content.ts`: session access, authenticated API and original downloads.
 - `src/popup.ts`: Project selection, speaker/media choices and cache clearing.
-- `src/exporter.ts`: existing export loop, pagination, reports and ZIP download.
+- `src/exporter.ts`: export loop, pagination, progress and Firefox download.
+- `src/report.ts`: archive manifest, Markdown index and completion details.
 - `src/logic.ts`: existing message filtering and Markdown rendering.
 - `src/zip.ts`: existing STORE/CRC-32 writer, extended for binary entries.
 - `src/media.ts`: discovery, relative links, deduplication and manifest records.
@@ -162,3 +163,7 @@ shapes and repeated pagination cursors halt export rather than silently truncate
 **Missing media:** inspect the manifest error. Refresh ChatGPT and retry.
 Unsupported representations, unavailable originals and memory limits remain
 explicit. Cached originals remain usable after their signed URLs expire.
+
+## License
+
+The project is licensed under the [MIT License](LICENSE).

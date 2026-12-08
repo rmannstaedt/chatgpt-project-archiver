@@ -22,3 +22,9 @@ test('Firefox package has local script references, Manifest V2 and no Node runti
   for(const script of manifest.content_scripts.flatMap(c=>c.js))assert(fs.existsSync(path.join(dir,script)));
   for(const file of fs.readdirSync(dir).filter(f=>f.endsWith('.js')))assert(!/\brequire\s*\(|\beval\s*\(/.test(fs.readFileSync(path.join(dir,file),'utf8')),file);
 });
+
+test('the standalone Firefox build includes the repository license', () => {
+  const sourceNotice = fs.readFileSync(path.join(root, 'LICENSE'));
+  const packagedNotice = fs.readFileSync(path.join(root, 'dist', 'LICENSE'));
+  assert.deepEqual(packagedNotice, sourceNotice);
+});

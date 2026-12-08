@@ -36,6 +36,22 @@ test('ZIP safety and binary layout',async()=>{
   z.add('Å你好.md','hello\n你好');assert.throws(()=>z.add('Å你好.md','duplicate'));
   const entries=zipEntries(await z.finish().arrayBuffer());assert.equal(entries['Å你好.md'].toString(),'hello\n你好');
 });
+test('finishing a ZIP preserves its local entry offsets for subsequent use', async () => {
+  const zip = new Z.Builder();
+  zip.add('first.md', 'First');
+  const first = Buffer.from(await zip.finish().arrayBuffer());
+  assert.deepEqual(Buffer.from(await zip.finish().arrayBuffer()), first);
+
+  zip.add('second.md', 'Second');
+  const extended = Buffer.from(await zip.finish().arrayBuffer());
+  const end = extended.length - 22;
+  const directory = extended.readUInt32LE(end + 16);
+  assert.equal(extended.readUInt32LE(directory), 0x02014b50);
+  const secondDirectoryEntry = directory + 46 + Buffer.byteLength('first.md');
+  const secondLocalEntry = extended.readUInt32LE(secondDirectoryEntry + 42);
+  assert.equal(extended.readUInt32LE(secondLocalEntry), 0x04034b50);
+  assert.deepEqual(zipEntries(extended), { 'first.md': Buffer.from('First'), 'second.md': Buffer.from('Second') });
+});
 for(const mode of ['success','retry','auth','failure','cancel','empty','cycle','fallback'])test(`controller baseline: ${mode}`,async()=>{
   const before=await runExporter({legacy:true,mode}),after=await runExporter({mode});
   assert.equal(after.elements.status.textContent,before.elements.status.textContent);

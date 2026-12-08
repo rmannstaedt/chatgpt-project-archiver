@@ -1,70 +1,112 @@
-/* Minimal dependency-free ZIP/STORE writer. Stores UTF-8 text; doesn't compress. */
+/** Writes UTF-8 filenames and stores text or original binary bytes without compression. */
 'use strict';
 const ArchiverZip = (() => {
-  const TE = new TextEncoder();
-  const TABLE = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-    TABLE[n] = c >>> 0;
+  const encoder = new TextEncoder();
+  const crcTable = new Uint32Array(256);
+  const localHeaderSize = 30;
+  const directoryHeaderSize = 46;
+  const endRecordSize = 22;
+  const uint16Limit = 0xffff;
+  const uint32Limit = 0xffffffff;
+
+  for (let n = 0; n < crcTable.length; n++) {
+    let crc = n;
+    for (let bit = 0; bit < 8; bit++) crc = (crc & 1) ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
+    crcTable[n] = crc >>> 0;
   }
-  function crc32(bytes: Uint8Array) {
+
+  function crc32(bytes: Uint8Array): number {
     let crc = 0xffffffff;
-    for (let i = 0; i < bytes.length; i++) crc = TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    for (let index = 0; index < bytes.length; index++) {
+      crc = crcTable[(crc ^ bytes[index]) & 0xff] ^ (crc >>> 8);
+    }
     return (crc ^ 0xffffffff) >>> 0;
   }
-  function fields(len: number): [Uint8Array<ArrayBuffer>, DataView<ArrayBuffer>] { const u = new Uint8Array(len); return [u, new DataView(u.buffer)]; }
-  function dateTime(d: Date) {
-    const y = Math.max(1980, Math.min(2107, d.getFullYear()));
-    return {date: ((y-1980) << 9) | ((d.getMonth()+1) << 5) | d.getDate(),
-      time: (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds()/2)};
+
+  function record(size: number) {
+    const bytes = new Uint8Array(size);
+    return { bytes, view: new DataView(bytes.buffer) };
   }
+
+  function dateTime(date: Date) {
+    // ZIP stores local time as packed DOS fields, with two-second precision.
+    const year = Math.max(1980, Math.min(2107, date.getFullYear()));
+    return {
+      date: ((year - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate(),
+      time: (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2),
+    };
+  }
+
   class Builder {
-    parts: Uint8Array<ArrayBuffer>[];
-    directory: ZipEntry[];
-    offset: number;
-    total: number;
-    used: Set<string>;
-    constructor() { this.parts=[]; this.directory=[]; this.offset=0; this.total=0; this.used = new Set(); }
-    add(name: string, text: unknown) {
+    private readonly parts: Uint8Array<ArrayBuffer>[] = [];
+    private readonly directory: ZipEntry[] = [];
+    private readonly used = new Set<string>();
+    private offset = 0;
+    private directorySize = 0;
+
+    add(name: string, value: string | Uint8Array | ArrayBuffer): void {
       if (this.used.has(name)) throw new Error(`Duplicate ZIP filename: ${name}`);
       if (this.directory.length >= 65000) throw new Error('ZIP has too many entries.');
-      if (/^\//.test(name) || /(^|\/)\.\.(\/|$)/.test(name) || name.includes('\\')) throw new Error('Unsafe ZIP path.');
-      const fn = TE.encode(name), content = text instanceof Uint8Array
-        ? new Uint8Array(text) : text instanceof ArrayBuffer ? new Uint8Array(text) : TE.encode(String(text));
-      if (fn.length > 65535 || content.length > 0xffffffff) throw new Error('ZIP entry too large.');
-      const crc = crc32(content), when=dateTime(new Date());
-      const [hdr, v]=fields(30);
-      v.setUint32(0,0x04034b50,true); v.setUint16(4,20,true); v.setUint16(6,0x0800,true);
-      v.setUint16(8,0,true); v.setUint16(10,when.time,true); v.setUint16(12,when.date,true);
-      v.setUint32(14,crc,true); v.setUint32(18,content.length,true); v.setUint32(22,content.length,true);
-      v.setUint16(26,fn.length,true);
-      this.parts.push(hdr,fn,content);
-      this.directory.push({fn,crc,length:content.length,offset:this.offset,...when});
-      this.offset += hdr.length+fn.length+content.length;
-      this.total += content.length; this.used.add(name);
-      if (this.offset > 0xffffffff) throw new Error('ZIP exceeds 4 GB size limit.');
+      if (name.startsWith('/') || /(^|\/)\.\.(\/|$)/.test(name) || name.includes('\\')) throw new Error('Unsafe ZIP path.');
+
+      const filename = encoder.encode(name);
+      const content = value instanceof Uint8Array ? new Uint8Array(value)
+        : value instanceof ArrayBuffer ? new Uint8Array(value) : encoder.encode(String(value));
+      if (filename.length > uint16Limit || content.length > uint32Limit) throw new Error('ZIP entry too large.');
+
+      const nextOffset = this.offset + localHeaderSize + filename.length + content.length;
+      const nextDirectorySize = this.directorySize + directoryHeaderSize + filename.length;
+      // Check the whole ZIP before adding an entry. A rejected file must leave the archive usable.
+      if (nextOffset + nextDirectorySize + endRecordSize > uint32Limit) throw new Error('ZIP exceeds 4 GB size limit.');
+
+      const crc = crc32(content);
+      const timestamp = dateTime(new Date());
+      const { bytes, view } = record(localHeaderSize);
+      view.setUint32(0, 0x04034b50, true);
+      view.setUint16(4, 20, true);
+      view.setUint16(6, 0x0800, true); // UTF-8 filename
+      view.setUint16(10, timestamp.time, true);
+      view.setUint16(12, timestamp.date, true);
+      view.setUint32(14, crc, true);
+      view.setUint32(18, content.length, true);
+      view.setUint32(22, content.length, true);
+      view.setUint16(26, filename.length, true);
+      this.parts.push(bytes, filename, content);
+      this.directory.push({ filename, crc, length: content.length, offset: this.offset, ...timestamp });
+      this.offset = nextOffset;
+      this.directorySize = nextDirectorySize;
+      this.used.add(name);
     }
-    finish() {
-      const start=this.offset, ending=[];
-      for (const e of this.directory) {
-        const [hdr,v]=fields(46);
-        v.setUint32(0,0x02014b50,true); v.setUint16(4,20,true); v.setUint16(6,20,true);
-        v.setUint16(8,0x0800,true); v.setUint16(10,0,true); v.setUint16(12,e.time,true);
-        v.setUint16(14,e.date,true); v.setUint32(16,e.crc,true);
-        v.setUint32(20,e.length,true); v.setUint32(24,e.length,true);
-        v.setUint16(28,e.fn.length,true); v.setUint32(42,e.offset,true);
-        ending.push(hdr,e.fn); this.offset+=hdr.length+e.fn.length;
+
+    finish(): Blob {
+      // The central directory references local entries. Writing it leaves local offsets intact.
+      const ending: Uint8Array<ArrayBuffer>[] = [];
+      for (const entry of this.directory) {
+        const { bytes, view } = record(directoryHeaderSize);
+        view.setUint32(0, 0x02014b50, true);
+        view.setUint16(4, 20, true);
+        view.setUint16(6, 20, true);
+        view.setUint16(8, 0x0800, true);
+        view.setUint16(12, entry.time, true);
+        view.setUint16(14, entry.date, true);
+        view.setUint32(16, entry.crc, true);
+        view.setUint32(20, entry.length, true);
+        view.setUint32(24, entry.length, true);
+        view.setUint16(28, entry.filename.length, true);
+        view.setUint32(42, entry.offset, true);
+        ending.push(bytes, entry.filename);
       }
-      const dirSize=this.offset-start;
-      if (this.offset + 22 > 0xffffffff) throw new Error('ZIP exceeds 4 GB size limit.');
-      const [end,v]=fields(22);
-      v.setUint32(0,0x06054b50,true);
-      v.setUint16(8,this.directory.length,true); v.setUint16(10,this.directory.length,true);
-      v.setUint32(12,dirSize,true); v.setUint32(16,start,true);
-      return new Blob([...this.parts,...ending,end],{type:'application/zip'});
+
+      const { bytes, view } = record(endRecordSize);
+      view.setUint32(0, 0x06054b50, true);
+      view.setUint16(8, this.directory.length, true);
+      view.setUint16(10, this.directory.length, true);
+      view.setUint32(12, this.directorySize, true);
+      view.setUint32(16, this.offset, true);
+      return new Blob([...this.parts, ...ending, bytes], { type: 'application/zip' });
     }
   }
-  return {Builder, crc32};
+
+  return { Builder, crc32 };
 })();
-if (typeof module !== 'undefined' && module.exports) module.exports=ArchiverZip;
+if (typeof module !== 'undefined' && module.exports) module.exports = ArchiverZip;

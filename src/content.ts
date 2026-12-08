@@ -22,11 +22,12 @@
     const j: SessionResponse = await r.json();
     const token = j && (j.accessToken || j.access_token);
     if (!token) throw new Error('Your ChatGPT session did not return an access token. Sign in normally, then refresh the tab.');
-    const account = j.account || {};
+    const accountId = j.account?.id || j.activeAccountId || j.accountId || '';
     cachedSession = {
       token,
-      accountId: account.id || j.activeAccountId || j.accountId || '',
-      cacheScope: j.user?.id ? JSON.stringify([j.user.id, account.id || j.activeAccountId || j.accountId || 'personal']) : ''
+      accountId,
+      // The media cache requires a stable user and workspace identity.
+      cacheScope: j.user?.id ? JSON.stringify([j.user.id, accountId || 'personal']) : ''
     };
     return cachedSession;
   }

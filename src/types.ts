@@ -81,7 +81,7 @@ type APIResult = { ok: true; status: number; data: unknown } | { ok: false; stat
 interface ArchiveRequest { source: 'gremlin-project-archiver'; action: 'ping' | 'api' | 'media' | 'scope'; path?: string; attachment?: MediaReference; conversationId?: string; projectId?: string }
 interface Session { token: string; accountId: string; cacheScope?: string }
 interface SessionResponse { accessToken?: string; access_token?: string; account?: { id?: string }; activeAccountId?: string; accountId?: string; user?: { id?: string } }
-interface ZipEntry { fn: Uint8Array<ArrayBuffer>; crc: number; length: number; offset: number; date: number; time: number }
+interface ZipEntry { filename: Uint8Array<ArrayBuffer>; crc: number; length: number; offset: number; date: number; time: number }
 declare const content: { fetch: typeof fetch } | undefined;
 declare const module: { exports: unknown } | undefined;
 

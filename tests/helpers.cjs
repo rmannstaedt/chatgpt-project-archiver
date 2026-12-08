@@ -63,7 +63,10 @@ async function runExporter({legacy=false, mode='success', query='', api, media, 
     setTimeout(fn,ms){delays.push(ms); const due=time+ms; if(ms<100000)queueMicrotask(()=>{time=Math.max(time,due);fn();}); return 1},clearTimeout(){},
     setInterval(){return 1},clearInterval(){},indexedDB:cache};
   vm.createContext(context);
-  for(const file of ['logic','zip',...(legacy?[]:['media','cache'].filter(f=>fs.existsSync(path.join(root,'dist',f+'.js')))),'exporter'])vm.runInContext(load(file,legacy),context,{filename:file+'.js'});
+  const scripts = legacy ? ['logic', 'zip', 'exporter'] :
+    [...fs.readFileSync(path.join(root, 'dist', 'exporter.html'), 'utf8').matchAll(/<script src="([^"]+)\.js"/g)]
+      .map(([, file]) => file);
+  for (const file of scripts) vm.runInContext(load(file, legacy), context, {filename: file + '.js'});
   for(let i=0;i<500;i++) {if(['Archive ready','Partial archive ready','Export failed','Invalid request'].includes(elements.status?.textContent))break; await new Promise(setImmediate);}
   assert(['Archive ready','Partial archive ready','Export failed','Invalid request'].includes(elements.status?.textContent),elements.log?.textContent);
   if(downloadListener)downloadListener({id:1,state:{current:'complete'}});

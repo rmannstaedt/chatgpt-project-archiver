@@ -220,12 +220,20 @@ const ArchiverMedia = (() => {
   }
   function localizeMediaLinks(data: Conversation, entries: MediaManifestEntry[]): Conversation {
     const copy = structuredClone(data);
+    const referencesByMessage = new Map<string, MediaManifestEntry[]>();
+    for (const entry of entries) {
+      if (entry.messageId === undefined) continue;
+      const refs = referencesByMessage.get(entry.messageId);
+      if (refs) refs.push(entry);
+      else referencesByMessage.set(entry.messageId, [entry]);
+    }
     ArchiverLogic.orderedMessages(copy).forEach((message,index) => {
       if (!ArchiverLogic.visible(message) || message.content?.content_type === 'code') return;
-      const refs = entries.filter(e => e.messageId === (message.id || `message-${index}`));
+      const refs = referencesByMessage.get(message.id || `message-${index}`);
+      // A recognized display URL also needs handling when its original is absent.
       const rewrite = (text: string) => mapMarkdownLinks(text, source => {
         const fileId = fileIdFrom(source);
-        const entry = refs.find(e => fileId ? e.fileId === fileId : e.source === source);
+        const entry = refs?.find(e => fileId ? e.fileId === fileId : e.source === source);
         if (entry?.file) return markdownPath(entry.file.replace(/^conversations\//, ''));
         if (fileId) return '#archived-attachments';
         return source;
@@ -233,7 +241,7 @@ const ArchiverMedia = (() => {
       if (Array.isArray(message.content?.parts)) message.content.parts = message.content.parts.map((part, partIndex) => {
         if (typeof part === 'string') return rewrite(part);
         const location = `content.parts[${partIndex}]`;
-        const entry = refs.find(ref => ref.file && ref.kind === 'image' && ref.locations?.includes(location));
+        const entry = refs?.find(ref => ref.file && ref.kind === 'image' && ref.locations?.includes(location));
         if (!entry?.file) return part;
         const name = markdownLabel(entry.name || 'Image attachment');
         return `![${name}](${markdownPath(entry.file.replace(/^conversations\//, ''))})`;

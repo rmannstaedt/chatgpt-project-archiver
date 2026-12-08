@@ -16,6 +16,7 @@ const ArchiverCache = (() => {
       return new Promise((resolve, reject) => {
         const transaction = db.transaction('assets', mode);
         const request = operation(transaction.objectStore('assets'));
+        // A successful write request can still be rolled back before commit.
         transaction.oncomplete = () => resolve(request.result);
         transaction.onabort = () => reject(transaction.error ?? new Error('Media cache transaction aborted.'));
         transaction.onerror = () => reject(transaction.error ?? new Error('Media cache transaction failed.'));

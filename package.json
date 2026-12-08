@@ -1,6 +1,7 @@
 {
   "name": "chatgpt-project-archiver",
   "version": "1.4.5",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "typecheck": "tsc --noEmit",

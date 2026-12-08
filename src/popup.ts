@@ -25,6 +25,7 @@
       const saved = await browser.storage.local.get(speakers.map(field => field.id));
       for (const field of speakers) {
         const value: unknown = saved[field.id];
+        // A storage read can finish after the user starts typing.
         if (!editedSpeakers.has(field) && typeof value === 'string' && value.trim()) {
           field.value = value.trim().slice(0, field.maxLength);
         }
