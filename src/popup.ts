@@ -7,6 +7,8 @@
   const speakerHint = document.querySelector<HTMLElement>('#speakerHint')!;
   const userName = document.querySelector<HTMLInputElement>('#userName')!;
   const assistantName = document.querySelector<HTMLInputElement>('#assistantName')!;
+  const openAbout = document.querySelector<HTMLButtonElement>('#openAbout')!;
+  const about = document.querySelector<HTMLDialogElement>('#aboutDialog')!;
   const speakers = [userName, assistantName];
   const editedSpeakers = new Set<HTMLInputElement>();
   const speakerName = (field: HTMLInputElement) => field.value.trim() || field.defaultValue;
@@ -19,6 +21,14 @@
     clearCache.disabled = true;
     return;
   }
+
+  const { version, author } = browser.runtime.getManifest();
+  const versionLabel = `Version ${version}`;
+  document.querySelector('#popupVersion')!.textContent = versionLabel;
+  document.querySelector('#aboutVersion')!.textContent = versionLabel;
+  document.querySelector('#aboutAuthor')!.textContent = author ?? '';
+  openAbout.addEventListener('click', () => about.showModal());
+  openAbout.disabled = false;
 
   async function loadSpeakerNames() {
     try {

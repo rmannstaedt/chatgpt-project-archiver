@@ -167,3 +167,5 @@ explicit. Cached originals remain usable after their signed URLs expire.
 ## License
 
 The project is licensed under the [MIT License](LICENSE).
+The Firefox toolbar dialog shows the installed version. Select **About** to
+view the author and full license offline.

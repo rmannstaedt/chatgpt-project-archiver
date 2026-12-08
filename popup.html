@@ -18,4 +18,18 @@
 </div>
 <div id="status" class="status" aria-live="polite">If Export Project stays disabled, reload the add-on from the compiled dist folder.</div>
 <p class="hint">Runs locally in Firefox. Does not create public share links or send data to a third-party service.</p>
+<footer class="popup-footer">
+  <span id="popupVersion"></span>
+  <button id="openAbout" type="button" aria-haspopup="dialog" disabled>About</button>
+</footer>
+<dialog id="aboutDialog" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle">About ChatGPT Project Archiver</h2>
+  <p id="aboutVersion"></p>
+  <p>Author <span id="aboutAuthor"></span></p>
+  <h3 id="licenseTitle">MIT License</h3>
+  <pre id="aboutLicense" tabindex="0" aria-labelledby="licenseTitle"><!-- LICENSE --></pre>
+  <form method="dialog">
+    <button type="submit" autofocus>Close</button>
+  </form>
+</dialog>
 <script src="cache.js"></script><script src="popup.js"></script></body></html>

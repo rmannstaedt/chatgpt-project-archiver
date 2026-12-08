@@ -13,3 +13,48 @@ progress{width:100%;height:20px;margin:22px 0 0;accent-color:#205d4a}.controls{d
 .hint.field-hint{margin:6px 0 12px}.popup .status:empty{margin-top:0}
 .popup label:not(.checkbox){margin:12px 0 5px}.popup input:not([type]){padding:9px}.popup .checkbox{margin:10px 0}
 #counter,#issueDetails{white-space:pre-line;overflow-wrap:anywhere}#elapsed{color:#4b5b54;font-size:.88rem}#issues{padding:12px 15px;border:1px solid #d5bd85;border-radius:8px;background:#fff9eb}#issues summary{cursor:pointer;font-weight:650}#issueDetails{margin:8px 0 0}
+.popup-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #d4ddd7;
+  padding-top: 6px;
+  color: #4b5b54;
+  font-size: 13px;
+}
+.popup-footer button {
+  background: transparent;
+  color: #205d4a;
+  padding: 6px 10px;
+}
+.popup-footer button:hover:not(:disabled) { background: #e8f0ec; }
+.popup-footer button:disabled { opacity: .6; }
+#aboutDialog {
+  width: min(358px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  margin: auto;
+  padding: 18px;
+  color: inherit;
+  background: #f8faf9;
+  border: 1px solid #b6c7be;
+  border-radius: 8px;
+}
+#aboutDialog::backdrop { background: rgb(25 35 41 / 40%); }
+#aboutDialog h2 { font-size: 1.15rem; margin: 0 0 12px; }
+#aboutDialog h3 { font-size: 1rem; margin: 14px 0 6px; }
+#aboutDialog p { margin: 4px 0; }
+#aboutDialog form { margin-top: 12px; text-align: right; }
+#aboutLicense {
+  max-height: min(210px, 42vh);
+  overflow: auto;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid #d4ddd7;
+  border-radius: 6px;
+  background: #fff;
+  font: .85rem/1.5 system-ui, sans-serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

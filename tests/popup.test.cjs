@@ -7,18 +7,21 @@ const { IDBFactory } = require('fake-indexeddb');
 const { load, projectURL, root } = require('./helpers.cjs');
 
 const html = fs.readFileSync(path.join(root, 'dist/popup.html'), 'utf8');
+const manifest = require('../dist/manifest.json');
 
 async function setup({tab = {id:42,url:projectURL}, preferences = {}, storage, create, installed = true,
-  popupUrl = 'moz-extension://local/popup.html', indexedDB = new IDBFactory()} = {}) {
+  popupUrl = 'moz-extension://local/popup.html', indexedDB = new IDBFactory(), installedManifest = manifest} = {}) {
   const elements = {}, created = [];
   let closed = false;
-  for (const id of ['url','start','status','showSaveAs','userName','assistantName','includeMedia','incremental','speakerHint','clearCache']) {
+  for (const id of ['url','start','status','showSaveAs','userName','assistantName','includeMedia','incremental',
+    'speakerHint','clearCache','openAbout','aboutDialog','popupVersion','aboutVersion','aboutAuthor']) {
     const tag = html.match(new RegExp(`<[^>]+ id="${id}"[^>]*>`))[0];
     const defaultValue = /\bvalue="([^"]*)"/.exec(tag)?.[1] ?? '';
     elements[id] = {
       id, defaultValue, value:defaultValue, checked:/\bchecked\b/.test(tag),
       maxLength:Number(/maxlength="(\d+)"/.exec(tag)?.[1] ?? -1), disabled:/\bdisabled\b/.test(tag),
-      addEventListener(event, listener) { this[event] = listener; }
+      addEventListener(event, listener) { this[event] = listener; },
+      showModal() { this.open = true; }
     };
   }
   const local = storage ?? {
@@ -28,6 +31,7 @@ async function setup({tab = {id:42,url:projectURL}, preferences = {}, storage, c
   const context = {
     document:{querySelector(selector) { return elements[selector.slice(1)]; }},
     browser:installed ? {
+      runtime: {getManifest: () => installedManifest},
       storage:storage === null ? undefined : {local},
       tabs:{
         query:async()=>[tab],
@@ -129,7 +133,19 @@ test('popup opens the sibling exporter for both installation paths without waiti
 test('opening popup.html directly explains how to open the Firefox add-on', async () => {
   const popup = await setup({installed:false});
   assert.equal(popup.elements.start.disabled,true);
+  assert.equal(popup.elements.openAbout.disabled,true);
   assert.match(popup.elements.status.textContent,/Load manifest\.json.*toolbar/);
+});
+
+test('the toolbar and About show the installed manifest version and author', async () => {
+  const popup = await setup({ installedManifest: { version: '42.3.7', author: 'Example Author' } });
+  assert.equal(popup.elements.popupVersion.textContent, 'Version 42.3.7');
+  assert.equal(popup.elements.openAbout.disabled, false);
+  popup.elements.openAbout.click();
+  assert.equal(popup.elements.aboutDialog.open, true);
+  assert.equal(popup.elements.aboutVersion.textContent, 'Version 42.3.7');
+  assert.equal(popup.elements.aboutAuthor.textContent, 'Example Author');
+  assert.equal(popup.created.length, 0);
 });
 
 test('the popup reports exporter tab creation errors separately from ChatGPT connectivity', async () => {

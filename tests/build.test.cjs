@@ -28,3 +28,19 @@ test('the standalone Firefox build includes the repository license', () => {
   const packagedNotice = fs.readFileSync(path.join(root, 'dist', 'LICENSE'));
   assert.deepEqual(packagedNotice, sourceNotice);
 });
+
+test('the built About dialog embeds the full notice and points to installed metadata', () => {
+  const sourceNotice = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8');
+  const popup = fs.readFileSync(path.join(root, 'dist', 'popup.html'), 'utf8');
+  const expectedNotice = sourceNotice.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  assert.equal(/<pre id="aboutLicense"[^>]*>([\s\S]*?)<\/pre>/.exec(popup)?.[1], expectedNotice);
+  assert.match(popup, /<form method="dialog">/);
+
+  const manifest = require('../manifest.json');
+  const builtManifest = require('../dist/manifest.json');
+  assert.equal(builtManifest.author, 'Ruben Mannstaedt');
+  assert.equal(builtManifest.author, manifest.author);
+  for (const metadata of [manifest, builtManifest, require('../package-lock.json')]) {
+    assert.equal(metadata.version, require('../package.json').version);
+  }
+});
