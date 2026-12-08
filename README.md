@@ -7,13 +7,15 @@ and a manifest that records what was saved and what could not be downloaded.
 
 The extension uses your existing signed-in Firefox tab. It runs locally and
 has no runtime dependencies. The source uses strict TypeScript.
+The add-on appears in Firefox as **Project Archiver**.
 
 **User guide:** [Read on GitHub](docs/user-guide.md) ·
-[View the illustrated PDF](docs/chatgpt-project-archiver-user-guide.pdf)
+[View the illustrated PDF](docs/chatgpt-project-archiver-user-guide.pdf).
+The screenshots show v1.4.6 and its temporary installation workflow.
 
 ## Build and install
 
-Requires Firefox 115 or newer. To build from source, use Node.js 22 or newer and
+The current build requires desktop Firefox 140 or newer. To build from source, use Node.js 22 or newer and
 npm.
 
 ```powershell
@@ -124,10 +126,8 @@ tests simulate ChatGPT responses. Attachment coverage depends on the formats
 and download routes ChatGPT currently provides. See the endpoint research and
 manual test checklist in [MEDIA_RESEARCH.md](MEDIA_RESEARCH.md).
 
-Mozilla's `web-ext lint` reports zero errors and one warning about the newer
-`data_collection_permissions` manifest declaration. That publishing metadata is
-not set by this local development build; resolve it before an AMO submission.
-See [Mozilla's declaration documentation](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/).
+The add-on declares the authenticated requests needed to fetch the chosen
+Project through Firefox's built-in consent prompt. See the [privacy notice](docs/privacy.md).
 
 Each attachment currently has a **256 MiB memory limit**. Larger originals are
 explicit failures requiring manual download. The existing in-memory ZIP/STORE

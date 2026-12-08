@@ -1,17 +1,20 @@
 {
   "manifest_version": 2,
-  "name": "ChatGPT Project Archiver (Local)",
-  "version": "1.4.6",
+  "name": "Project Archiver",
+  "version": "1.4.7",
   "author": "Franz Ruben Mannstaedt",
+  "homepage_url": "https://github.com/rmannstaedt/chatgpt-project-archiver",
   "description": "Archive ChatGPT Project conversations, original chat attachments and Project source files from your signed-in Firefox tab.",
   "browser_specific_settings": {
     "gecko": {
       "id": "project-archiver-local@gremlin-lab.example",
-      "strict_min_version": "115.0"
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["authenticationInfo", "websiteContent"]
+      }
     }
   },
   "permissions": [
-    "tabs",
     "downloads",
     "storage",
     "https://chatgpt.com/*",
@@ -21,7 +24,7 @@
     "https://oaidalleapiprodscus.blob.core.windows.net/*"
   ],
   "browser_action": {
-    "default_title": "ChatGPT Project Archiver",
+    "default_title": "Project Archiver",
     "default_popup": "dist/popup.html"
   },
   "content_scripts": [

@@ -10,7 +10,8 @@ const html = fs.readFileSync(path.join(root, 'dist/popup.html'), 'utf8');
 const manifest = require('../dist/manifest.json');
 
 async function setup({tab = {id:42,url:projectURL}, preferences = {}, storage, create, installed = true,
-  popupUrl = 'moz-extension://local/popup.html', indexedDB = new IDBFactory(), installedManifest = manifest} = {}) {
+  popupUrl = 'moz-extension://local/popup.html', indexedDB = new IDBFactory(), installedManifest = manifest,
+  incognito = false} = {}) {
   const elements = {}, created = [];
   let closed = false;
   for (const id of ['url','start','status','showSaveAs','userName','assistantName','includeMedia','incremental',
@@ -31,6 +32,7 @@ async function setup({tab = {id:42,url:projectURL}, preferences = {}, storage, c
   const context = {
     document:{querySelector(selector) { return elements[selector.slice(1)]; }},
     browser:installed ? {
+      extension: {inIncognitoContext: incognito},
       runtime: {getManifest: () => installedManifest},
       storage:storage === null ? undefined : {local},
       tabs:{
@@ -80,6 +82,17 @@ test('edited speaker names survive reopening the popup without starting an expor
   const reset = await setup({preferences});
   assert.equal(reset.elements.assistantName.value,'Aven');
   assert.equal(reset.elements.userName.value,'Taylor');
+});
+
+test('a private popup uses edited speaker names without saving them', async () => {
+  const preferences = {assistantName:'Previously saved'};
+  const popup = await setup({preferences, incognito:true});
+  assert.equal(popup.elements.assistantName.value, 'Aven');
+  assert.match(popup.elements.speakerHint.textContent, /private export only/);
+  popup.elements.assistantName.value = 'Private speaker';
+  await popup.elements.start.click();
+  assert.equal(new URL(popup.created[0].url).searchParams.get('assistantName'), 'Private speaker');
+  assert.equal(preferences.assistantName, 'Previously saved');
 });
 
 test('speaker preference storage errors leave the current export usable', async () => {

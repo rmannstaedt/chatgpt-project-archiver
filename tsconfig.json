@@ -7,6 +7,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noEmitOnError": true,
+    "newLine": "lf",
     "rootDir": "src",
     "outDir": "dist",
     "types": ["firefox-webext-browser"],

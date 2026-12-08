@@ -3,15 +3,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const dist = path.join(root, 'dist');
+// Keep the package reproducible from Windows and Linux source checkouts.
+const readSource = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
 fs.mkdirSync(dist, { recursive: true });
 for (const file of ['exporter.html', 'style.css', 'LICENSE']) {
-  fs.copyFileSync(path.join(root, file), path.join(dist, file));
+  fs.writeFileSync(path.join(dist, file), readSource(file));
 }
 
 // Keep the full About text available offline and use the repository license as its source.
-const license = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8')
+const license = readSource('LICENSE')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const popup = fs.readFileSync(path.join(root, 'popup.html'), 'utf8');
+const popup = readSource('popup.html');
 const licenseMarker = '<!-- LICENSE -->';
 if (popup.split(licenseMarker).length !== 2) throw new Error('Expected one license marker in popup.html.');
 fs.writeFileSync(path.join(dist, 'popup.html'), popup.replace(licenseMarker, () => license));

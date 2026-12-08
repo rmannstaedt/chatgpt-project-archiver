@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Project Archiver</title>
 <link rel="stylesheet" href="style.css"></head><body class="popup">
-<h1>ChatGPT Project Archiver</h1>
+<h1>Project Archiver</h1>
 <p>Open a Project in your signed-in ChatGPT tab.</p>
 <label for="url">Project URL</label>
 <input id="url" spellcheck="false" placeholder="https://chatgpt.com/g/g-p-.../project" autocomplete="off">
@@ -17,13 +17,13 @@
   <button id="clearCache" type="button" aria-describedby="cacheHint">Clear cached copies</button>
 </div>
 <div id="status" class="status" aria-live="polite">If Export Project stays disabled, reload the add-on from the compiled dist folder.</div>
-<p class="hint">Runs locally in Firefox. Does not create public share links or send data to a third-party service.</p>
+<p class="hint">Export requests use your signed-in ChatGPT session. The ZIP and optional media cache stay on this device.</p>
 <footer class="popup-footer">
   <span id="popupVersion"></span>
   <button id="openAbout" type="button" aria-haspopup="dialog" disabled>About</button>
 </footer>
 <dialog id="aboutDialog" aria-labelledby="aboutTitle">
-  <h2 id="aboutTitle">About ChatGPT Project Archiver</h2>
+  <h2 id="aboutTitle">About Project Archiver</h2>
   <p id="aboutVersion"></p>
   <p>Author <span id="aboutAuthor"></span></p>
   <h3 id="licenseTitle">MIT License</h3>

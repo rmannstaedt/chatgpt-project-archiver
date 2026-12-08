@@ -17,22 +17,26 @@ for (const base of [root, path.join(root,'dist')]) test(`Firefox manifest resolv
 
 test('Firefox package has local script references, Manifest V2 and no Node runtime dependency',()=>{
   const dir=path.join(root,'dist'),manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json')));
-  assert.equal(manifest.manifest_version,2);assert.equal(manifest.browser_specific_settings.gecko.strict_min_version,'115.0');
+  assert.equal(manifest.manifest_version, 2);
+  const gecko = manifest.browser_specific_settings.gecko;
+  assert.equal(gecko.strict_min_version, '140.0');
+  assert.deepEqual(gecko.data_collection_permissions.required, ['authenticationInfo', 'websiteContent']);
+  assert(!manifest.permissions.includes('tabs'));
   for(const html of ['popup.html','exporter.html']){const source=fs.readFileSync(path.join(dir,html),'utf8');for(const match of source.matchAll(/<script src="([^"]+)"/g)){assert(!match[1].includes('://'));assert(fs.existsSync(path.join(dir,match[1])));}}
   for(const script of manifest.content_scripts.flatMap(c=>c.js))assert(fs.existsSync(path.join(dir,script)));
   for(const file of fs.readdirSync(dir).filter(f=>f.endsWith('.js')))assert(!/\brequire\s*\(|\beval\s*\(/.test(fs.readFileSync(path.join(dir,file),'utf8')),file);
 });
 
 test('the standalone Firefox build includes the repository license', () => {
-  const sourceNotice = fs.readFileSync(path.join(root, 'LICENSE'));
-  const packagedNotice = fs.readFileSync(path.join(root, 'dist', 'LICENSE'));
-  assert.deepEqual(packagedNotice, sourceNotice);
+  const sourceNotice = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8').replace(/\r\n/g, '\n');
+  const packagedNotice = fs.readFileSync(path.join(root, 'dist', 'LICENSE'), 'utf8');
+  assert.equal(packagedNotice, sourceNotice);
 });
 
 test('the built About dialog embeds the full notice and points to installed metadata', () => {
   const sourceNotice = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8');
   const popup = fs.readFileSync(path.join(root, 'dist', 'popup.html'), 'utf8');
-  const expectedNotice = sourceNotice.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const expectedNotice = sourceNotice.replace(/\r\n/g, '\n').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   assert.equal(/<pre id="aboutLicense"[^>]*>([\s\S]*?)<\/pre>/.exec(popup)?.[1], expectedNotice);
   assert.match(popup, /<form method="dialog">/);
 

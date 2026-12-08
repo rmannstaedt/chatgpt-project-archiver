@@ -109,6 +109,10 @@
   message('');
   start.disabled = false;
 
-  for (const field of speakers) field.addEventListener('input', () => { void saveSpeakerName(field); });
-  void loadSpeakerNames();
+  if (browser.extension.inIncognitoContext) {
+    speakerHint.textContent = 'Speaker name edits apply to this private export only.';
+  } else {
+    for (const field of speakers) field.addEventListener('input', () => { void saveSpeakerName(field); });
+    void loadSpeakerNames();
+  }
 })();
