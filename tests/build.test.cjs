@@ -1,0 +1,24 @@
+const test=require('node:test');
+const fs=require('node:fs');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const {root}=require('./helpers.cjs');
+for (const base of [root, path.join(root,'dist')]) test(`Firefox manifest resolves runnable files in ${base === root ? 'workspace root' : 'dist'}`, () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(base,'manifest.json')));
+  const popup = path.join(base,manifest.browser_action.default_popup);
+  for (const page of [popup,path.join(path.dirname(popup),'exporter.html')]) {
+    const html = fs.readFileSync(page,'utf8');
+    const scripts = [...html.matchAll(/<script src="([^"]+)"/g)];
+    assert(scripts.length > 0);
+    for (const [,file] of scripts) assert(fs.existsSync(path.resolve(path.dirname(page),file)), `Missing ${file} for ${page}`);
+  }
+  for (const file of manifest.content_scripts.flatMap(entry => entry.js)) assert(fs.existsSync(path.join(base,file)),`Missing ${file}`);
+});
+
+test('Firefox package has local script references, Manifest V2 and no Node runtime dependency',()=>{
+  const dir=path.join(root,'dist'),manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json')));
+  assert.equal(manifest.manifest_version,2);assert.equal(manifest.browser_specific_settings.gecko.strict_min_version,'115.0');
+  for(const html of ['popup.html','exporter.html']){const source=fs.readFileSync(path.join(dir,html),'utf8');for(const match of source.matchAll(/<script src="([^"]+)"/g)){assert(!match[1].includes('://'));assert(fs.existsSync(path.join(dir,match[1])));}}
+  for(const script of manifest.content_scripts.flatMap(c=>c.js))assert(fs.existsSync(path.join(dir,script)));
+  for(const file of fs.readdirSync(dir).filter(f=>f.endsWith('.js')))assert(!/\brequire\s*\(|\beval\s*\(/.test(fs.readFileSync(path.join(dir,file),'utf8')),file);
+});

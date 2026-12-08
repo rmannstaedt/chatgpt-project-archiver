@@ -1,0 +1,9 @@
+node_modules/
+.npm-cache/
+dist/
+/old versions/
+/releases/
+*.zip
+*.xpi
+.env
+.env.*

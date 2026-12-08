@@ -1,0 +1,17 @@
+{
+  "name": "chatgpt-project-archiver",
+  "version": "1.4.5",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc && node scripts/build.cjs",
+    "test": "npm run build && node --test tests/*.test.cjs",
+    "test:legacy": "npm run build && node tests/test.js && node tests/integration.js",
+    "package": "npm run build && node scripts/package.cjs"
+  },
+  "devDependencies": {
+    "@types/firefox-webext-browser": "^120.0.0",
+    "fake-indexeddb": "^6.2.5",
+    "typescript": "^5.9.3"
+  }
+}

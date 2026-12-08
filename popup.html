@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Project Archiver</title>
+<link rel="stylesheet" href="style.css"></head><body class="popup">
+<h1>ChatGPT Project Archiver</h1>
+<p>Open a Project in your signed-in ChatGPT tab.</p>
+<label for="url">Project URL</label>
+<input id="url" spellcheck="false" placeholder="https://chatgpt.com/g/g-p-.../project" autocomplete="off">
+<label class="checkbox"><input id="showSaveAs" type="checkbox" checked> Ask where to save the ZIP</label>
+<label for="userName">Your speaker name</label><input id="userName" value="You" maxlength="100" aria-describedby="speakerHint">
+<label for="assistantName">Assistant speaker name</label><input id="assistantName" value="Aven" maxlength="100" aria-describedby="speakerHint">
+<p id="speakerHint" class="hint field-hint" aria-live="polite">Speaker names are saved as you type.</p>
+<label class="checkbox"><input id="includeMedia" type="checkbox" checked> Include chat attachments and Project source files</label>
+<label class="checkbox"><input id="incremental" type="checkbox" checked> Reuse previously downloaded media on this device</label>
+<p id="cacheHint" class="hint field-hint">Cached copies speed up repeat exports. Clearing them frees space and leaves saved ZIPs and ChatGPT files intact.</p>
+<div class="popup-actions">
+<button id="start" type="button" disabled>Export Project</button>
+  <button id="clearCache" type="button" aria-describedby="cacheHint">Clear cached copies</button>
+</div>
+<div id="status" class="status" aria-live="polite">If Export Project stays disabled, reload the add-on from the compiled dist folder.</div>
+<p class="hint">Runs locally in Firefox. Does not create public share links or send data to a third-party service.</p>
+<script src="cache.js"></script><script src="popup.js"></script></body></html>
