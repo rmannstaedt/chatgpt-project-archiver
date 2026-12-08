@@ -38,7 +38,7 @@ test('the built About dialog embeds the full notice and points to installed meta
 
   const manifest = require('../manifest.json');
   const builtManifest = require('../dist/manifest.json');
-  assert.equal(builtManifest.author, 'Ruben Mannstaedt');
+  assert.equal(builtManifest.author, 'Franz Ruben Mannstaedt');
   assert.equal(builtManifest.author, manifest.author);
   for (const metadata of [manifest, builtManifest, require('../package-lock.json')]) {
     assert.equal(metadata.version, require('../package.json').version);

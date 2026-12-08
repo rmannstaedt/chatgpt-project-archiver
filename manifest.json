@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "ChatGPT Project Archiver (Local)",
   "version": "1.4.6",
-  "author": "Ruben Mannstaedt",
+  "author": "Franz Ruben Mannstaedt",
   "description": "Archive ChatGPT Project conversations, original chat attachments and Project source files from your signed-in Firefox tab.",
   "browser_specific_settings": {
     "gecko": {
