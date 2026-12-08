@@ -8,6 +8,9 @@ and a manifest that records what was saved and what could not be downloaded.
 The extension uses your existing signed-in Firefox tab. It runs locally and
 has no runtime dependencies. The source uses strict TypeScript.
 
+**User guide:** [Read on GitHub](docs/user-guide.md) ·
+[View the illustrated PDF](docs/chatgpt-project-archiver-user-guide.pdf)
+
 ## Build and install
 
 Requires Firefox 115 or newer. To build from source, use Node.js 22 or newer and
